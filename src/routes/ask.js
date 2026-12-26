@@ -282,6 +282,7 @@ router.post("/", async (req, res, next) => {
         //   own turn counter (1 on a fresh session), sessionAgeMs is how
         //   long the session has existed at the moment this turn finished.
         const payload = {
+          ...(!autoCreated && { sessionId: session.id }),
           response,
           data,
           turnIndex,

@@ -25,6 +25,9 @@ export async function connectToBrowser(retries = 15) {
     return await internalState.connectionPromise;
   }
 
+  if (process.env.BRIDGE_MANAGED_CONTEXT === "1")
+    throw new Error("Dedicated browser is unavailable");
+
   internalState.connectionPromise = (async () => {
     setBrowserState(BrowserState.CONNECTING);
     const url = process.env.CDP_URL || "http://127.0.0.1:9222";

@@ -1,3 +1,4 @@
+import { normalize, maxBytes } from "./protocol.mjs";
 import { timingSafeEqual } from "node:crypto";
 import { Buffer } from "node:buffer";
 
@@ -41,15 +42,17 @@ export async function route(request, env, forward, access) {
       request.headers.get("content-type")?.split(";")[0] !== "application/json"
     )
       return new Response(null, { status: 415 });
-    const data = await request.json().catch(() => null);
-    if (
-      !["gemini", "muse"].includes(data?.provider) ||
-      typeof data.prompt !== "string" ||
-      !data.prompt.trim() ||
-      data.prompt.length > 32000
-    )
-      return new Response(null, { status: 400 });
-    body = JSON.stringify({ provider: data.provider, prompt: data.prompt });
+    if (Number(request.headers.get("content-length")) > maxBytes)
+      return new Response(null, { status: 413 });
+    const data = normalize(await request.json().catch(() => null));
+    if (!data)
+      return Response.json(
+        { error: "Invalid operation, prompt, provider, mode or attachment." },
+        { status: 400 },
+      );
+    body = JSON.stringify(data);
+    if (new TextEncoder().encode(body).length > maxBytes)
+      return new Response(null, { status: 413 });
     headers.set("content-type", "application/json");
   } else if (
     request.method !== "GET" ||

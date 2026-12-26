@@ -19,6 +19,7 @@ export function shouldKillOwnChromeOnShutdown(chromePid) {
 }
 
 export async function killBrowserProcess() {
+  if (process.env.BRIDGE_MANAGED_CONTEXT === "1") return;
   const pid = internalState.chromePid;
 
   if (pid) {

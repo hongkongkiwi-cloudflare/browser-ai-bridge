@@ -1,5 +1,7 @@
+import { providers } from "./protocol.mjs";
 /* global WebSocketPair */
 export class Relay {
+  pending = new Map();
   constructor(ctx) {
     this.ctx = ctx;
   }
@@ -15,7 +17,7 @@ export class Relay {
     if (request.method === "GET")
       return Response.json({
         status: socket ? "connected" : "offline",
-        providers: ["gemini", "muse"],
+        providers,
       });
     if (!socket)
       return Response.json(
@@ -23,13 +25,13 @@ export class Relay {
         { status: 503 },
       );
     const data = await request.json();
-    if (this.pending)
+    if (this.pending.size >= 13)
       return Response.json({ error: "Bridge busy" }, { status: 409 });
     const id = crypto.randomUUID();
     return new Promise((resolve) => {
       const finish = (body, status) => {
         clearTimeout(timeout);
-        this.pending = null;
+        this.pending.delete(id);
         resolve(Response.json(body, { status }));
       };
       const timeout = setTimeout(
@@ -38,9 +40,9 @@ export class Relay {
             { error: "Timed out. Check the provider before retrying." },
             504,
           ),
-        120000,
+        450000,
       );
-      this.pending = { socket, id, finish };
+      this.pending.set(id, { socket, finish });
       try {
         socket.send(JSON.stringify({ id, ...data }));
       } catch {
@@ -50,30 +52,29 @@ export class Relay {
   }
 
   reply(socket, message) {
-    if (
-      !this.pending ||
-      socket !== this.pending.socket ||
-      typeof message !== "string"
-    )
-      return;
+    if (typeof message !== "string") return;
     let data;
     try {
       data = JSON.parse(message);
     } catch {
       return;
     }
-    if (data?.id !== this.pending.id) return;
-    if (typeof data.response === "string")
-      this.pending.finish({ success: true, response: data.response }, 200);
-    else
-      this.pending.finish(
-        { error: "Local assistant failed. Check the local bridge." },
-        502,
-      );
+    const pending = this.pending.get(data?.id);
+    if (!pending || pending.socket !== socket) return;
+    if (
+      data.body !== undefined &&
+      Number.isInteger(data.status) &&
+      data.status >= 200 &&
+      data.status <= 599 &&
+      ![204, 205, 304].includes(data.status)
+    )
+      pending.finish(data.body, data.status);
+    else if (typeof data.response === "string")
+      pending.finish({ success: true, response: data.response }, 200);
+    else pending.finish({ error: "Local assistant failed" }, 502);
   }
-
   disconnect(socket) {
-    if (this.pending?.socket === socket)
-      this.pending.finish({ error: "Relay disconnected" }, 502);
+    for (const p of this.pending.values())
+      if (p.socket === socket) p.finish({ error: "Relay disconnected" }, 502);
   }
 }

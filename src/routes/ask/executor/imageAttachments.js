@@ -5,6 +5,11 @@ import crypto from "node:crypto";
 import { logger } from "#utils/logger.js";
 
 const MIME_TO_EXT = {
+  "application/pdf": "pdf",
+  "text/plain": "txt",
+  "text/markdown": "md",
+  "text/csv": "csv",
+  "application/json": "json",
   "image/png": "png",
   "image/jpeg": "jpg",
   "image/jpg": "jpg",
