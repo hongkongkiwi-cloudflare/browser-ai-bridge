@@ -1,240 +1,92 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { route } from "./gateway.mjs";
-
-const env = { API_TOKEN: "A".repeat(40), ACCESS_AUD: "test-app" };
+import { Relay } from "./relay.mjs";
+const env = {
+  API_TOKEN: "a".repeat(40),
+  RELAY_TOKEN: "b".repeat(40),
+  ACCESS_AUD: "app",
+};
+const origin = "https://example.com";
+const access = { aud: "app" };
 const api = {
   authorization: "Bearer " + env.API_TOKEN,
   "content-type": "application/json",
 };
-const admin = { authorization: "Basic " + btoa("admin:old-password") };
-const access = { aud: env.ACCESS_AUD };
-const origin = "https://bridge.example";
-function run(
+const payload = { provider: "gemini", prompt: "hello" };
+const run = (
   path,
-  headers,
-  method = "GET",
-  body,
-  forward = () => assert.fail("unexpected forward"),
-  secrets = env,
-  context,
-) {
-  return route(
-    new Request(origin + path, { headers, method, body }),
-    secrets,
+  headers = {},
+  identity,
+  forward = () => assert.fail("Unexpected forwarding"),
+  data,
+) =>
+  route(
+    new Request(origin + path, {
+      headers,
+      method: data ? "POST" : "GET",
+      body: JSON.stringify(data),
+    }),
+    env,
     forward,
-    context,
+    identity,
   );
-}
-test("unconfigured and unauthenticated requests cannot start a container", async () => {
-  for (const path of ["/api/ping", "/vnc.html", "/websockify"]) {
-    assert.equal(
-      (await run(path, {})).status,
-      path.startsWith("/api/") ? 401 : 403,
-    );
-    assert.equal(
-      (await run(path, {}, "GET", undefined, undefined, {})).status,
-      403,
-    );
-  }
-});
-test("separate roles and cross-origin protection", async () => {
-  assert.equal((await run("/api/ping", admin)).status, 401);
-  assert.equal((await run("/vnc.html", api)).status, 403);
-  assert.equal((await run("/checkpoint", admin, "POST")).status, 403);
+test("dashboard requires Access and no longer serves VNC", async () => {
+  assert.equal((await run("/", api)).status, 403);
+  assert.equal((await run("/", {}, access)).status, 200);
+  assert.equal((await run("/vnc.html", {}, access)).status, 404);
+  assert.equal((await run("/api/ping", {}, access)).status, 401);
   assert.equal(
-    (
-      await run("/websockify", {
-        ...admin,
-        upgrade: "websocket",
-        origin: "https://other.example",
-      })
-    ).status,
+    (await run("/ask", api, access, undefined, payload)).status,
     403,
   );
-  assert.equal((await run("/api/devserver", api)).status, 404);
 });
-test("accept only Gemini and Muse prompts and strip credentials and extra settings", async () => {
-  for (const provider of ["gemini", "muse", "other"]) {
-    const body = JSON.stringify({
-      provider,
-      prompt: "hello",
-      projectDir: "/etc",
-      images: ["bad"],
-    });
-    const result = await run(
-      "/api/ask?test=1",
-      { ...api, "cf-container-target-port": "9222" },
-      "POST",
-      body,
-      async (req) => {
-        assert.equal(req.url, origin + "/api/ask");
-        assert.deepEqual([...req.headers.keys()], ["content-type"]);
-        assert.deepEqual(await req.json(), { provider, prompt: "hello" });
-        return new Response("ok");
-      },
-    );
-    assert.equal(result.status, provider === "other" ? 400 : 200);
-  }
-});
-test("same-origin desktop socket and admin checkpoint", async () => {
-  const ok = (request) => {
-    assert.equal(request.headers.has("authorization"), false);
-    return new Response("ok");
-  };
+test("relay upgrade requires separate credential", async () => {
   assert.equal(
-    (
-      await run(
-        "/websockify",
-        { origin, upgrade: "websocket" },
-        "GET",
-        undefined,
-        ok,
-        env,
-        access,
-      )
-    ).status,
-    200,
-  );
-  assert.equal(
-    (
-      await run(
-        "/checkpoint",
-        { "x-bridge-admin": "1" },
-        "POST",
-        undefined,
-        ok,
-        env,
-        access,
-      )
-    ).status,
-    200,
-  );
-});
-
-import { handleContainer } from "./container.mjs";
-
-test("cold starts restore only explicitly saved profiles and route by path", async () => {
-  const starts = [],
-    ports = [];
-  const container = {
-    running: false,
-    images: { base: "base-image" },
-    start(options) {
-      starts.push(options);
-      this.running = true;
-    },
-    snapshotContainer: async () => ({ id: "saved" }),
-    setInactivityTimeout(ms) {
-      assert.equal(ms, 1200000);
-    },
-    getTcpPort(port) {
-      ports.push(port);
-      return { fetch: async () => new Response("ok") };
-    },
-  };
-  const storage = new Map();
-  storage.put = storage.set;
-  const call = (path) =>
-    handleContainer({ container, storage }, new Request(origin + path));
-  assert.equal((await call("/checkpoint")).status, 409);
-  await call("/vnc.html");
-  await call("/checkpoint");
-  container.running = false;
-  await call("/api/ping");
-  await call("/forget");
-  container.running = false;
-  await call("/api/ping");
-  assert.deepEqual(ports, [6080, 8080, 8080]);
-  assert.equal(starts[0].image, "base-image");
-  assert.deepEqual(starts[1].containerSnapshot, { id: "saved" });
-  assert.equal(starts[2].image, "base-image");
-});
-
-test("a failed prompt is never sent twice", async () => {
-  let attempts = 0;
-  const ctx = {
-    container: {
-      running: true,
-      setInactivityTimeout() {},
-      getTcpPort() {
-        return {
-          fetch: async (request) => {
-            if (typeof request === "string") return new Response("ready");
-            attempts++;
-            assert.equal(await request.text(), "prompt");
-            throw new Error("connection closed");
-          },
-        };
-      },
-    },
-  };
-  await assert.rejects(
-    handleContainer(
-      ctx,
-      new Request(origin + "/api/ask", { method: "POST", body: "prompt" }),
-    ),
-    /connection closed/,
-  );
-  assert.equal(attempts, 1);
-});
-
-test("only platform-authenticated dashboard sessions with the configured audience pass", async () => {
-  const spoof = {
-    ...admin,
-    "Cf-Access-Jwt-Assertion": "fake",
-    "Cf-Access-Authenticated-User-Email": "operator@example.com",
-    cookie: "CF_Authorization=fake",
-  };
-  for (const identity of [undefined, { aud: "wrong" }])
-    assert.equal(
-      (
-        await run(
-          "/vnc.html",
-          spoof,
-          "GET",
-          undefined,
-          undefined,
-          env,
-          identity,
-        )
-      ).status,
-      403,
-    );
-  const ok = (req) => {
-    assert.equal([...req.headers].length, 0);
-    return new Response("ok");
-  };
-  assert.equal(
-    (await run("/vnc.html", spoof, "GET", undefined, ok, env, access)).status,
-    200,
-  );
-  assert.equal(
-    (await run("/", {}, "GET", undefined, undefined, env, access)).status,
-    302,
-  );
-  assert.equal(
-    (await run("/api/ping", {}, "GET", undefined, undefined, env, access))
-      .status,
+    (await run("/api/ping", { ...api, upgrade: "websocket" })).status,
     401,
   );
+  const response = await run(
+    "/api/ping",
+    { authorization: "Bearer " + env.RELAY_TOKEN, upgrade: "websocket" },
+    null,
+    (req) => {
+      assert.deepEqual([...req.headers.keys()], ["upgrade"]);
+      return new Response("ok");
+    },
+  );
+  assert.equal(response.status, 200);
+});
+test("offline status and prompt handling", async () => {
+  const relay = new Relay({ getWebSockets: () => [] });
+  const send = (req) => relay.fetch(req);
   assert.equal(
-    (await run("/checkpoint", {}, "POST", undefined, undefined, env, access))
+    (await (await run("/api/ping", api, null, send)).json()).status,
+    "offline",
+  );
+  assert.equal((await run("/api/ask", api, null, send, payload)).status, 503);
+  assert.equal(
+    (await run("/api/ask", api, null, send, { ...payload, provider: "other" }))
       .status,
-    403,
+    400,
   );
-  assert.equal(
-    (
-      await run(
-        "/websockify",
-        { origin: "https://other.example", upgrade: "websocket" },
-        "GET",
-        undefined,
-        undefined,
-        env,
-        access,
-      )
-    ).status,
-    403,
-  );
+});
+test("one prompt at a time, no extra fields or credentials forwarded", async () => {
+  let resolve;
+  const sent = new Promise((r) => (resolve = r));
+  const socket = { readyState: 1, send: resolve };
+  const relay = new Relay({ getWebSockets: () => [socket] });
+  const send = (req) => {
+    assert.equal(req.headers.has("authorization"), false);
+    return relay.fetch(req);
+  };
+  const answer = run("/ask", { ...api, origin }, access, send, {
+    ...payload,
+    extra: true,
+  });
+  const { id, ...data } = JSON.parse(await sent);
+  assert.deepEqual(data, payload);
+  assert.equal((await run("/api/ask", api, null, send, payload)).status, 409);
+  relay.reply(socket, JSON.stringify({ id, response: "done" }));
+  assert.equal((await (await answer).json()).response, "done");
 });

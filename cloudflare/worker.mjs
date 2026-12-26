@@ -1,10 +1,20 @@
-import { handleContainer } from "./container.mjs";
 import { DurableObject } from "cloudflare:workers";
 import { route } from "./gateway.mjs";
+import { Relay } from "./relay.mjs";
 
 export class BrowserBridge extends DurableObject {
+  relay = new Relay(this.ctx);
   fetch(request) {
-    return handleContainer(this.ctx, request);
+    return this.relay.fetch(request);
+  }
+  webSocketMessage(socket, message) {
+    this.relay.reply(socket, message);
+  }
+  webSocketClose(socket) {
+    this.relay.disconnect(socket);
+  }
+  webSocketError(socket) {
+    this.relay.disconnect(socket);
   }
 }
 

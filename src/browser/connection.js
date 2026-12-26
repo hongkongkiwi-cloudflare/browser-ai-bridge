@@ -1,6 +1,6 @@
 // --- FILE START ---
 // Relative Path: src/browser/connection.js
-import { chromium } from "playwright-core";
+import { chromium } from "patchright-core";
 import process from "node:process";
 import os from "node:os";
 import { logger } from "#utils/logger.js";

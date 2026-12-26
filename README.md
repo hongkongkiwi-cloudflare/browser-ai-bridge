@@ -1,6 +1,6 @@
 # browser-ai-bridge
 
-**Cloudflare fork** · [Deploy the Gemini and Meta Muse bridge](cloudflare/README.md) with a Worker, Durable Object and Cloudflare Container. The instructions below describe the upstream local server.
+**Cloudflare fork** · [Deploy the Gemini and Meta Muse bridge](cloudflare/README.md) with a Worker, Durable Object and optional local browser relay. The instructions below describe the upstream local server.
 
 A local REST API server that automates real browser sessions to interact with AI web interfaces. No API keys required — it logs into AI services as a normal user would and drives them programmatically via [Playwright](https://playwright.dev/) over the Chrome DevTools Protocol (CDP).
 
