@@ -87,3 +87,19 @@ test("the wait reaps idle sessions so it can actually end", () => {
 test("the wait budget is overridable but has a sane default", () => {
   assert.match(MANAGER, /SESSION_CAPACITY_WAIT_MS \?\? 120000/);
 });
+
+test("an explicit Muse session survives a second request after 91 seconds", async () => {
+  const { SessionManager } = await import("../src/session/Manager.js");
+  const manager = new SessionManager();
+  const page = { isClosed: () => false };
+  manager.registry.add("explicit", {
+    id: "explicit",
+    providerId: "muse",
+    explicit: true,
+    page,
+    createdAt: new Date(Date.now() - 91000),
+    lastUsedAt: Date.now() - 91000,
+  });
+  await assert.rejects(manager.createSession("muse"), { status: 409 });
+  assert.equal(manager.getSession("explicit").page, page);
+});

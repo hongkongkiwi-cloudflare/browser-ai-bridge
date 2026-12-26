@@ -37,6 +37,8 @@ export async function executeCoreTurn(
       return result;
     }
     if (attachmentPaths.length > 0) {
+      if (process.env.BRIDGE_MANAGED_CONTEXT === "1")
+        throw Error("This provider cannot attach files.");
       // The caller sent an image, but this engine has no file-upload path at
       // all — sendPromptAndWait below has no attachment argument to give it,
       // so the image would otherwise be silently dropped and the turn come

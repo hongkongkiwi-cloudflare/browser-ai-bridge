@@ -80,7 +80,7 @@ test("correlate concurrent replies and strip credentials and unused fields", asy
     assert.equal(req.headers.has("authorization"), false);
     return relay.fetch(req);
   };
-  const answer = run("/ask", { ...api, origin }, access, send, {
+  const answer = run("/api/ask", { ...api, origin }, access, send, {
     ...payload,
     extra: true,
   });

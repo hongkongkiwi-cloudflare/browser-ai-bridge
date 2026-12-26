@@ -25,6 +25,11 @@ function trimOldLogs() {
 
 export class SessionLogger {
   initLog(sessionId, providerId) {
+    if (
+      process.env.BRIDGE_MANAGED_CONTEXT === "1" &&
+      process.env.BRIDGE_TRANSCRIPTS !== "1"
+    )
+      return null;
     if (!fs.existsSync(LOGS_DIR)) {
       fs.mkdirSync(LOGS_DIR, { recursive: true });
     }

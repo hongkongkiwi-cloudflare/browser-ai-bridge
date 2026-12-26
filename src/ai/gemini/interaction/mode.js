@@ -49,7 +49,7 @@ export function labelConfirms(match, _before, after, optText) {
 
 export async function setGeminiMode(page, rawModeKey = AI_MODES.AUTO) {
   const modeKey = resolveModeKey(rawModeKey);
-  await trySetGeminiMode(page, modeKey);
+  return await trySetGeminiMode(page, modeKey);
 }
 
 async function trySetGeminiMode(page, modeKey) {
@@ -81,7 +81,7 @@ async function trySetGeminiMode(page, modeKey) {
 
     if (match.test(currentText)) {
       log(`  ${colors.blue("ℹ")} Mode "${currentText}" is already active.`);
-      return;
+      return modeKey;
     }
 
     log(
@@ -129,7 +129,7 @@ async function trySetGeminiMode(page, modeKey) {
             modeKey,
             `"${config.label}" is not available on this plan`,
           );
-          if (nextKey) await trySetGeminiMode(page, nextKey);
+          if (nextKey) return await trySetGeminiMode(page, nextKey);
           return;
         }
 
@@ -189,6 +189,7 @@ async function trySetGeminiMode(page, modeKey) {
       }
     }
 
+    if (verified) return modeKey;
     if (!verified) {
       log(
         `  ${colors.yellow("⚠️")} Mode selection failed after 3 attempts: ${lastError?.message}`,

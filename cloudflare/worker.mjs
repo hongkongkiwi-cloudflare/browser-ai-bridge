@@ -7,6 +7,9 @@ export class BrowserBridge extends DurableObject {
   fetch(request) {
     return this.relay.fetch(request);
   }
+  alarm() {
+    return this.relay.inbox.drain(!!this.relay.socket());
+  }
   webSocketMessage(socket, message) {
     this.relay.reply(socket, message);
   }

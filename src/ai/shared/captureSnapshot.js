@@ -25,6 +25,11 @@ export function snapshotDir(cwd = process.cwd()) {
 }
 
 export async function capturePageSnapshot(page, label = "Automation Failure") {
+  if (
+    process.env.BRIDGE_MANAGED_CONTEXT === "1" &&
+    process.env.BRIDGE_SNAPSHOTS !== "1"
+  )
+    return;
   try {
     const html = await page.content();
     const timestamp = new Date().toISOString().replace(/[:.]/g, "-");

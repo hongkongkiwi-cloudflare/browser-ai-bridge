@@ -38,7 +38,7 @@ router.post("/", async (req, res, next) => {
     const { mode } = req.body;
 
     let timedOut = false;
-    const sessionPromise = sessionManager.createSession(provider, mode);
+    const sessionPromise = sessionManager.createSession(provider, mode, true);
     const timeoutPromise = new Promise((_, reject) =>
       setTimeout(() => {
         timedOut = true;
@@ -70,7 +70,7 @@ router.post("/", async (req, res, next) => {
     );
     return sendSuccess(res, { sessionId, maxPromptChars });
   } catch (err) {
-    return sendError(res, 500, err.message);
+    return sendError(res, err.status === 409 ? 409 : 500, err.message);
   }
 });
 

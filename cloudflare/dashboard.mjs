@@ -1,65 +1,44 @@
-import { providers, types } from "./protocol.mjs";
 export function dashboard() {
   return new Response(
     String.raw`<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Browser AI Bridge</title>
+<title>Connections · Browser AI Bridge</title>
 <style>
-*{box-sizing:border-box}body{margin:0 auto;padding:8vh 22px;max-width:780px;background:#f2f5f4;color:#172d2b;font:16px/1.55 system-ui}
-header,footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-header{border-bottom:1px solid #c9d7d4;padding-bottom:20px}header strong{letter-spacing:-.04em;font-size:21px}
-button,select,textarea{font:inherit;color:inherit;border:1px solid #bdcecb;border-radius:10px;background:white;padding:10px 16px}
-button{cursor:pointer;font-weight:600}button[type=submit]{background:#11685b;color:white;border:none}button:disabled{opacity:.55;cursor:default}
-h1{font-size:clamp(26px,5vw,38px);letter-spacing:-.045em;margin:38px 0 8px}p{margin:0 0 24px;color:#475e5a}
-textarea{width:100%;padding:18px;resize:vertical;margin:8px 0 12px}output{display:block;white-space:pre-wrap;overflow-wrap:anywhere;margin-top:24px}
-label{font-weight:600}small{color:#49635f}
-.row{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}.row select{flex:1;min-width:120px}input{max-width:100%;font:inherit}fieldset{border:0;margin:16px 0;padding:0}fieldset label{font-size:14px;font-weight:400;display:inline-block;padding:4px 9px 4px 0}summary{cursor:pointer}button{font-size:15px}output{border-top:1px solid #c9d7d4;padding-top:16px}output:empty{display:none}
-</style><header><strong>Browser AI Bridge</strong><button id="refresh">Refresh status</button></header>
-<main><h1 id="status">Checking local browser…</h1><p id="detail"></p>
-<form><div class="row"><select aria-label="Assistant" id="provider">${providers.map((p) => '<option value="' + p + '">' + p + "</option>").join("")}</select>
-<select aria-label="Mode" id="mode"><option value="auto">Auto</option><option value="fast">Fast</option><option value="thinking">Thinking</option><option value="pro">Pro</option></select>
-<select aria-label="Session" id="session"><option value="">One turn</option></select></div>
-<div class="row"><button type="button" id="start">Start session</button><button type="button" id="close">Close session</button><button type="button" id="auth">Check login</button></div>
-<details><summary>Compare with other assistants</summary>
-<fieldset id="others">${providers.map((p) => '<label><input type="checkbox" value="' + p + '"> ' + p + "</label>").join("")}</fieldset></details>
-<label for="prompt">Prompt</label><textarea id="prompt" rows="5" required maxlength="150000" placeholder="Ask your assistant…"></textarea>
-<footer><input aria-label="Attach a file" type="file" id="file" accept="${types.join(",")}"><button id="send" type="submit" disabled>Send prompt</button></footer></form>
-<output aria-live="polite"></output></main><script>
-const el=id=>document.getElementById(id),out=document.querySelector('output'),session=el('session'),provider=el('provider');
-let busy=false,online=false;
-function sync(){
-for(const id of ['start','close','auth','send'])el(id).disabled=busy||!online;
-el('close').disabled ||= !session.value;
-provider.disabled=el('others').disabled=el('start').disabled=busy||!online||!!session.value;
-el('send').textContent=session.value?'Continue session':'Send prompt';
-}
-async function call(data){
-const r=await fetch('/ask',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(data)});
-const result=await r.json();if(!r.ok)throw Error(result.error||'Request failed');return result;
-}
-async function check(preferred=session.value){
-try{const r=await fetch('/status');if(!r.ok)throw Error();online=(await r.json()).status==='connected';
-el('status').textContent=online?'Relay connected':'Relay offline';
-el('detail').textContent=online?'Requests use the selected accounts on your computer. Check login before sending private information.':'Start the relay on your computer, then refresh status.';
-if(online){const rows=await call({op:'list'});session.replaceChildren(new Option('One turn',''));for(const row of rows){const opt=new Option(row.providerId+' · '+row.id.slice(0,8),row.id);opt.dataset.provider=row.providerId;session.add(opt)}
-session.value=preferred;if(!session.value)session.selectedIndex=0;session.onchange()}
-}catch{online=false;el('status').textContent='Unable to check status';el('detail').textContent='Refresh to check your Access session and relay.'}
-sync()}
-session.onchange=()=>{if(session.value)provider.value=session.selectedOptions[0].dataset.provider;sync()};
-el('refresh').onclick=()=>check();
-async function run(action){if(busy||!online)return;busy=true;sync();out.textContent='Working…';try{await action()}catch(e){out.textContent=e.message}finally{busy=false;sync()}}
-el('start').onclick=()=>run(async()=>{const r=await call({op:'create',provider:provider.value,mode:el('mode').value});await check(r.sessionId);out.textContent='Session started.'});
-el('close').onclick=()=>run(async()=>{await call({op:'close',sessionId:session.value});await check('');out.textContent='Session closed.'});
-el('auth').onclick=()=>run(async()=>{const r=await call({op:'auth',providers:[provider.value]});out.textContent=provider.value+' · '+r.providers[provider.value].state});
-document.querySelector('form').onsubmit=e=>{e.preventDefault();run(async()=>{
-const selected=[...new Set([provider.value,...[...document.querySelectorAll('#others input:checked')].map(n=>n.value)])];
-const data={prompt:el('prompt').value,mode:el('mode').value,...(session.value?{sessionId:session.value}:selected.length>1?{op:'parallel',providers:selected}:{provider:provider.value})};
-const file=el('file').files[0];
-if(file){if(file.size>5500000)throw Error('Choose a file under 5.5 MB.');data.images=[await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(file)})]}
-const d=await call(data);const render=a=>[a.provider,a.warning,a.response||a.reason].filter(Boolean).join('\n');
-out.textContent=d.answers?d.answers.map(render).join('\n\n'):render(d)||JSON.stringify(d);
-})};
-check();
+*{box-sizing:border-box}body{margin:0 auto;padding:6vh 20px 50px;max-width:820px;background:#f5f7f6;color:#152f2c;font:16px/1.55 system-ui}
+header,section,li{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{border-bottom:1px solid #cfdad6;padding-bottom:16px}h1{letter-spacing:-.05em;font-size:2rem;margin:28px 0 2px}
+p,small{color:#526964}p{margin:4px 0 20px}ul,section{padding:0 18px;border:1px solid #dae2de;background:white;border-radius:14px}section{padding:18px}ul{list-style:none}li{padding:13px 0}li+li{border-top:1px solid #e8efeb}button{cursor:pointer;border:1px solid #bdcdc6;border-radius:8px;padding:8px 12px;background:white;color:inherit;font-weight:600}
+button:disabled{opacity:.55}code{overflow-wrap:anywhere}span{flex:1}strong{color:#086454}
+</style><header><b>Browser AI Bridge</b><button id="refresh">Refresh</button></header>
+<main><h1>Connections</h1><p id="state" role="status">Checking relay…</p>
+<section><b id="browser">Browser status pending</b><small id="counts"></small></section>
+<h2>Assistants</h2><p>Check a connection to open the local browser and verify sign-in. Sign in on the relay computer if prompted.</p>
+<ul id="accounts"></ul>
+<h2>Connect a client</h2><p>Use <code>browser_ai_bridge</code> in T3 Code or connect a Streamable HTTP MCP client to <code id="url"></code> with your API bearer token. Keep tokens in the client’s secret store.</p>
+<small id="time"></small></main><script>
+const el=id=>document.getElementById(id);
+el('url').textContent=location.origin+'/api/ask?mcp';
+let busy=false;
+async function refresh(provider){
+if(busy)return;busy=true;el('refresh').disabled=true;
+try{
+const response=await fetch('/connections',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(provider?{op:'auth',providers:[provider]}:{op:'diagnostics'})});
+if(!response.ok)throw Error();
+const data=await response.json();
+if(provider){busy=false;return await refresh()}
+const online=data.status==='connected';
+el('state').textContent=online?'Relay connected':'Relay offline. Start the local relay to reconnect.';
+el('browser').textContent='Browser · '+(data.profileBusy?'Login profile in use':data.browser==='disconnected'?'On demand':data.browser||'Unavailable');
+el('counts').textContent=online?(data.sessions||0)+' sessions · '+(data.running||0)+' running · '+(data.queued||0)+' queued':'';
+el('accounts').replaceChildren();
+for(const p of data.providers||[]){
+const row=document.createElement('li'),name=document.createElement('b'),status=document.createElement('span'),button=document.createElement('button');
+const info=data.accounts?.[p];name.textContent=p;status.textContent=info?.disabled?'Disabled':(info?.state||'Unchecked')+(info?.checkedAt?' · '+new Date(info.checkedAt).toLocaleTimeString():'')+(info?.retryAfter?' · wait '+info.retryAfter+'s':'');
+button.textContent='Check login';button.disabled=!online||!!info?.disabled||data.profileBusy;button.onclick=()=>refresh(p);row.append(name,status,button);el('accounts').append(row)}
+el('time').textContent='Updated '+new Date().toLocaleTimeString()
+}catch{el('state').textContent='Connection check failed. Refresh your Access session or check the relay.';el('accounts').replaceChildren();el('counts').textContent='';el('browser').textContent='Browser unavailable'}
+finally{busy=false;el('refresh').disabled=false}}
+el('refresh').onclick=()=>refresh();refresh();setInterval(()=>{if(!document.hidden)refresh()},60000)
 </script></html>`,
     {
       headers: {

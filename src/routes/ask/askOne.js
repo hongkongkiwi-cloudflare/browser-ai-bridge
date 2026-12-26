@@ -162,16 +162,20 @@ export async function askOne(providerId, prompt, requestId, opts = {}) {
         };
       }
 
-      return buildAskOneSuccessResult(providerId, {
-        response,
-        data,
-        turnIndex,
-        sessionAgeMs,
-        imageAttached,
-        imageAttachedCause,
-        imageAttachedEvidence,
-        visionModeVerdict,
-      });
+      return {
+        effectiveMode: session.effectiveMode ?? null,
+        requestedMode: mode ?? null,
+        ...buildAskOneSuccessResult(providerId, {
+          response,
+          data,
+          turnIndex,
+          sessionAgeMs,
+          imageAttached,
+          imageAttachedCause,
+          imageAttachedEvidence,
+          visionModeVerdict,
+        }),
+      };
     } catch (err) {
       sessionManager.logTranscript(session.id, "SYSTEM_ERROR", err.message, {
         requestId,

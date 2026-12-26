@@ -46,6 +46,8 @@ export async function sendPromptWithFile(
     );
   }
 
+  if (!imageAttached && process.env.BRIDGE_MANAGED_CONTEXT === "1")
+    throw Error("Attachment unconfirmed. Prompt withheld.");
   await injectAndSubmit(page, IMG_GUARD + text);
   const result = await waitForResponseAndExtract(
     page,

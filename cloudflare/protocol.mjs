@@ -68,7 +68,12 @@ export function normalize(input) {
     data.providers = targets;
   } else if (op === "ask") {
     if (sessionId) {
-      if (provider || targets || fallback) return null;
+      if (
+        provider !== undefined ||
+        targets !== undefined ||
+        fallback !== undefined
+      )
+        return null;
     } else if (targets) {
       if (!list(targets) || !targets.length || fallback || provider)
         return null;

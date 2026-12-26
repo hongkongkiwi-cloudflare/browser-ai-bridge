@@ -283,6 +283,8 @@ router.post("/", async (req, res, next) => {
         //   long the session has existed at the moment this turn finished.
         const payload = {
           ...(!autoCreated && { sessionId: session.id }),
+          requestedMode: mode ?? null,
+          effectiveMode: session.effectiveMode ?? null,
           response,
           data,
           turnIndex,

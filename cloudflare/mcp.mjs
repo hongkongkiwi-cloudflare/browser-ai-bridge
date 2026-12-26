@@ -1,35 +1,9 @@
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import { z } from "zod";
 import http from "node:http";
 import process from "node:process";
-import {
-  limits,
-  providers,
-  modes,
-  types,
-  normalize,
-  maxBytes,
-} from "./protocol.mjs";
-
-const provider = z.enum(providers),
-  mode = z.enum(modes).optional(),
-  sessionId = z.string().uuid();
-const turn = {
-  prompt: z.string().min(1).max(150000),
-  mode,
-  attachment: z
-    .object({
-      mimeType: z.enum(types),
-      data: z
-        .string()
-        .max(maxBytes)
-        .describe("Base64 content, never a local path"),
-    })
-    .optional(),
-};
-const choices = z.array(provider).min(1).max(providers.length);
-const server = new McpServer({ name: "browser-ai-bridge", version: "1.0.0" });
+import { command as normalize } from "./commands.mjs";
+import { maxBytes } from "./protocol.mjs";
+import { makeServer } from "./tools.mjs";
 async function call(command) {
   const value = command.op === "status" ? command : normalize(command);
   if (!value)
@@ -85,86 +59,4 @@ async function call(command) {
   });
   return { status: r.status, body: await r.json() };
 }
-function register(name, description, schema, op, readOnly = false) {
-  server.registerTool(
-    name,
-    {
-      description,
-      inputSchema: schema,
-      annotations: {
-        readOnlyHint: readOnly,
-        destructiveHint: op === "close",
-        openWorldHint: true,
-      },
-    },
-    async (args) => {
-      try {
-        const { attachment, ...data } = args;
-        const r = await call({
-          op,
-          ...data,
-          ...(attachment && { images: [attachment] }),
-        });
-        if (op === "status") r.body.promptLimits = limits;
-        return {
-          isError: r.status >= 400,
-          content: [{ type: "text", text: JSON.stringify(r.body) }],
-        };
-      } catch (e) {
-        return { isError: true, content: [{ type: "text", text: e.message }] };
-      }
-    },
-  );
-}
-register(
-  "providers",
-  "List assistant IDs, prompt limits and bridge status. Connection does not imply sign-in.",
-  {},
-  "status",
-  true,
-);
-register(
-  "check_login",
-  "Probe selected provider sign-in states without sending a prompt.",
-  { providers: choices },
-  "auth",
-  true,
-);
-register(
-  "ask",
-  "Send one prompt to the specified external assistant. Only use fallback if explicitly requested. One optional attachment.",
-  { provider, ...turn, fallback: z.array(provider).optional() },
-  "ask",
-);
-register(
-  "ask_parallel",
-  "Send the same prompt and optional attachment to each named assistant in parallel.",
-  { providers: choices, ...turn },
-  "parallel",
-);
-register(
-  "start_session",
-  "Create a browser session to continue a conversation. Muse has a shared continuing thread.",
-  { provider, mode },
-  "create",
-);
-register(
-  "list_sessions",
-  "List active bridge sessions, not historical account chats.",
-  {},
-  "list",
-  true,
-);
-register(
-  "continue_session",
-  "Send a follow-up in a specific bridge session.",
-  { sessionId, ...turn },
-  "ask",
-);
-register(
-  "close_session",
-  "Close a bridge tab, leaving provider history intact.",
-  { sessionId },
-  "close",
-);
-await server.connect(new StdioServerTransport());
+await makeServer(call).connect(new StdioServerTransport());

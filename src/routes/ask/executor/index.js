@@ -195,7 +195,12 @@ async function runAskTurn(
   // before sending the prompt. Reused sessions might be on a different toggle.
   if (mode && typeof session.engine?.setMode === "function") {
     try {
-      await session.engine.setMode(mode);
+      session.effectiveMode = null;
+      if (session.providerId === "gemini") session.mode = null;
+      const confirmed = await session.engine.setMode(mode);
+      if (session.providerId === "gemini")
+        session.mode = session.effectiveMode = confirmed ?? null;
+      else session.mode = mode;
     } catch (err) {
       logger.warn(
         `[Ask] Failed to set mode ${mode} for session ${session.id}: ${err.message}`,
@@ -423,6 +428,12 @@ async function runAskTurn(
   // The constraint itself was likely what triggered the block - retrying with the
   // same prefix into a fresh chat would just cause another immediate block.
   const refusalRetryPrompt = response.isRefusal ? prompt : null;
+  if (
+    !response.ok &&
+    attachmentPaths.length &&
+    process.env.BRIDGE_MANAGED_CONTEXT === "1"
+  )
+    throw Error("No confirmed attachment response. Text-only retry withheld.");
   response = await handleRotationIfNeeded(
     session,
     response,

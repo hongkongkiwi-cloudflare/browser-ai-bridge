@@ -20,6 +20,8 @@ export async function handleStalls(session, initialResponse, activePrompt) {
   const hadImage = initialResponse.imageAttached !== undefined;
 
   while (!response.ok) {
+    if (hadImage && process.env.BRIDGE_MANAGED_CONTEXT === "1")
+      throw Error("Attachment turn failed. Text-only retry withheld.");
     // In non-interactive (web / headless API) mode there is no human operator
     // to resolve a stall.  Skip immediately rather than waiting up to 10 minutes
     // for the stall timeout, which would hold the session lock and cause a

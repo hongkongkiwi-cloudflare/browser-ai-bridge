@@ -31,7 +31,7 @@ test("real stdio MCP transport against simulated bridge", async (t) => {
     }),
   );
   const tools = await client.listTools();
-  assert.equal(tools.tools.length, 8);
+  assert.ok(tools.tools.length >= 19);
   for (const [name, args, op] of [
     ["providers", {}, "status"],
     ["check_login", { providers: ["muse"] }, "auth"],

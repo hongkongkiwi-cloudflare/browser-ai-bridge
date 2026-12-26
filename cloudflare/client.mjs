@@ -1,6 +1,7 @@
 import WebSocket from "ws";
-import { maxBytes, localRequest } from "./protocol.mjs";
-export function connect({ bridge, token, dispatch, onClose }) {
+import { command as parse } from "./commands.mjs";
+import { maxBytes } from "./protocol.mjs";
+export function connect({ bridge, token, execute, onClose }) {
   const url = new URL("/api/ping", bridge);
   if (
     url.protocol !== "https:" ||
@@ -39,7 +40,9 @@ export function connect({ bridge, token, dispatch, onClose }) {
     const { id } = command;
     let result;
     try {
-      result = await dispatch(...localRequest(command));
+      const input = parse(command);
+      if (!input) throw Error("Unknown command");
+      result = await execute(input);
     } catch {
       result = {
         status: 502,

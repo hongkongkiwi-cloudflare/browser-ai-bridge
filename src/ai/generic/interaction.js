@@ -554,6 +554,8 @@ export function makeInteraction(spec) {
         `[${spec.name}] File upload failed (${imageAttachedCause}): ${err.message} — sending text-only`,
       );
     }
+    if (!imageAttached && process.env.BRIDGE_MANAGED_CONTEXT === "1")
+      throw Error("Attachment unconfirmed. Prompt withheld.");
     if (!imageAttached) {
       logger.warn(
         `[${spec.name}] Upload could not be confirmed — sending text-only, caller should not trust a visual answer.`,

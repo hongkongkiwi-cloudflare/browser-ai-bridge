@@ -1,4 +1,6 @@
-import { normalize, maxBytes } from "./protocol.mjs";
+import { command } from "./commands.mjs";
+import { mcp, openai } from "./http.mjs";
+import { maxBytes } from "./protocol.mjs";
 import { timingSafeEqual } from "node:crypto";
 import { Buffer } from "node:buffer";
 
@@ -33,9 +35,38 @@ export async function route(request, env, forward, access) {
     return new Response(null, { status: 403 });
 
   if (path === "/" && request.method === "GET") return dashboard();
-  const headers = new Headers();
-  let body;
-  if (request.method === "POST" && (path === "/api/ask" || path === "/ask")) {
+  const noCache = (response) => {
+    if (response.status === 101) return response;
+    const result = new Response(response.body, response);
+    result.headers.set("cache-control", "no-store");
+    return result;
+  };
+  const relay = (data) =>
+    forward(
+      new Request(
+        url.origin + (data ? "/api/ask" : "/api/ping"),
+        data
+          ? {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify(data),
+            }
+          : { headers: upgrade ? { upgrade: "websocket" } : {} },
+      ),
+    );
+  const call = async (input) => {
+    const data = input.op === "status" ? undefined : command(input);
+    if (input.op !== "status" && !data)
+      return { status: 400, body: { error: "Invalid operation or arguments" } };
+    if (
+      data &&
+      new TextEncoder().encode(JSON.stringify(data)).length > maxBytes
+    )
+      return { status: 413, body: { error: "Too large" } };
+    const r = await relay(data);
+    return { status: r.status, body: await r.json() };
+  };
+  if (request.method === "POST") {
     if (!api && origin !== url.origin)
       return new Response(null, { status: 403 });
     if (
@@ -44,28 +75,58 @@ export async function route(request, env, forward, access) {
       return new Response(null, { status: 415 });
     if (Number(request.headers.get("content-length")) > maxBytes)
       return new Response(null, { status: 413 });
-    const data = normalize(await request.json().catch(() => null));
-    if (!data)
-      return Response.json(
-        { error: "Invalid operation, prompt, provider, mode or attachment." },
-        { status: 400 },
-      );
-    body = JSON.stringify(data);
-    if (new TextEncoder().encode(body).length > maxBytes)
-      return new Response(null, { status: 413 });
-    headers.set("content-type", "application/json");
-  } else if (
-    request.method !== "GET" ||
-    !["/api/ping", "/status"].includes(path)
-  )
+  }
+  if (path === "/api/ask" && url.searchParams.has("mcp"))
+    return noCache(await mcp(request, call));
+  if (path.startsWith("/api/ask/v1/"))
+    return noCache(
+      await openai(request, path.slice("/api/ask/v1".length), call),
+    );
+  if (request.method === "GET" && ["/api/ping", "/status"].includes(path))
+    return noCache(await relay());
+  if (request.method !== "POST" || !["/connections", "/api/ask"].includes(path))
     return new Response(null, { status: 404 });
-  if (upgrade) headers.set("upgrade", "websocket");
-  url.search = "";
-  const response = await forward(
-    new Request(url, { method: request.method, headers, body }),
-  );
-  if (response.status === 101) return response;
-  const result = new Response(response.body, response);
-  result.headers.set("cache-control", "no-store");
-  return result;
+  const data = command(await request.json().catch(() => null));
+  if (!data)
+    return Response.json(
+      { error: "Invalid operation, prompt, provider, mode or attachment." },
+      { status: 400 },
+    );
+  if (!api && !["diagnostics", "auth"].includes(data.op))
+    return new Response(null, { status: 403 });
+  if (new TextEncoder().encode(JSON.stringify(data)).length > maxBytes)
+    return new Response(null, { status: 413 });
+  const result = await relay(data);
+  if (!api && data.op === "diagnostics") {
+    const {
+      status,
+      providers,
+      accounts,
+      browser,
+      profileBusy,
+      sessions,
+      running,
+      queued,
+    } = await result.json();
+    return noCache(
+      Response.json(
+        {
+          status,
+          providers,
+          accounts,
+          browser,
+          profileBusy,
+          sessions,
+          running,
+          queued,
+        },
+        { status: result.status },
+      ),
+    );
+  }
+  if (!api && data.op === "auth")
+    return noCache(
+      Response.json({ success: result.ok }, { status: result.status }),
+    );
+  return noCache(result);
 }

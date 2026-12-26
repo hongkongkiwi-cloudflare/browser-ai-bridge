@@ -112,14 +112,14 @@ export class SessionManager {
     }
   }
 
-  async createSession(providerId, mode = null) {
+  async createSession(providerId, mode = null, explicit = false) {
     // The cap is only a cap if counting and creating cannot interleave.
     return withProviderGate(providerId, () =>
-      this._createSessionLocked(providerId, mode),
+      this._createSessionLocked(providerId, mode, explicit),
     );
   }
 
-  async _createSessionLocked(providerId, mode = null) {
+  async _createSessionLocked(providerId, mode = null, explicit = false) {
     // Serialise cold-boot per provider: if another caller is already spinning
     // up a new tab for this provider, wait for it to finish rather than
     // opening a second tab in parallel.
@@ -140,6 +140,7 @@ export class SessionManager {
       .filter(
         (s) =>
           s.providerId === providerId &&
+          !s.explicit &&
           !s.locked &&
           Date.now() - (s.lastUsedAt ?? s.createdAt.getTime()) >
             TAB_LIMITS.idleGraceMs,
@@ -192,6 +193,7 @@ export class SessionManager {
     const reapIdle = async () => {
       const idle = sessionsFor().filter(
         (x) =>
+          !x.explicit &&
           !x.locked &&
           Date.now() - (x.lastUsedAt ?? x.createdAt.getTime()) >
             TAB_LIMITS.idleGraceMs,
@@ -200,6 +202,12 @@ export class SessionManager {
       return idle.length;
     };
 
+    if (atCapacity() && sessionsFor().every((s) => s.explicit)) {
+      throw Object.assign(
+        new Error("Provider busy. Continue or close its existing session."),
+        { status: 409 },
+      );
+    }
     if (atCapacity()) {
       const waitedFrom = Date.now();
       logger.warn(
@@ -248,10 +256,16 @@ export class SessionManager {
 
       // Remembered so a cooldown can be recorded against the LANE that was
       // actually throttled — gemini Fast running out must not bench Pro.
-      session.mode = mode || null;
+      if (providerId === "gemini") session.mode = null;
+      else session.mode = mode || null;
+      session.effectiveMode = null;
       if (mode && typeof session.engine?.setMode === "function") {
         await session.engine
           .setMode(mode)
+          .then((confirmed) => {
+            if (providerId === "gemini")
+              session.mode = session.effectiveMode = confirmed ?? null;
+          })
           .catch((err) =>
             logger.warn(
               `[SessionManager] setMode(${mode}) failed: ${err.message}`,
@@ -278,6 +292,10 @@ export class SessionManager {
         mode = defaultMode;
         await session.engine
           .setMode(mode)
+          .then((confirmed) => {
+            if (providerId === "gemini")
+              session.mode = session.effectiveMode = confirmed ?? null;
+          })
           .catch((err) =>
             logger.warn(
               `[SessionManager] setMode(${mode}) failed for ${providerId}: ${err.message}`,
@@ -307,6 +325,7 @@ export class SessionManager {
 
     this.registry.add(session.id, {
       ...session,
+      explicit,
       locked: false,
       lastUsedAt: Date.now(),
       // T-028: closedByBridge must not ride along into a session that is
@@ -405,6 +424,7 @@ export class SessionManager {
       );
     }
     const canRecycle =
+      !session.explicit &&
       !pool.isShuttingDown &&
       !wasStalled &&
       currentPool &&
@@ -450,6 +470,9 @@ export class SessionManager {
       providerId: s.providerId,
       createdAt: s.createdAt,
       lastUsedAt: s.lastUsedAt ?? null,
+      explicit: !!s.explicit,
+      expiresAt: (s.lastUsedAt ?? s.createdAt.getTime()) + SESSION_TTL_MS,
+      effectiveMode: s.effectiveMode ?? null,
       state: getSessionState(s.id),
       // T-003: read directly, not through getSession() — that call self-prunes
       // a dead-page session on access, which is exactly the state a health
