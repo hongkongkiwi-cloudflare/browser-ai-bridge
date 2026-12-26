@@ -54,6 +54,18 @@ test("the dashboard takes the left third, within limits, and the tabs the rest",
   assert.equal(layout({ x: 0, y: 0, w: 1024, hgt: 700 }).dashboard.width, 480);
 });
 
+test("the managed relay launches installed Chrome through Patchright defaults", async () => {
+  const { browserLaunchOptions } = await import("../cloudflare/launch.mjs");
+  assert.deepEqual(browserLaunchOptions(), {
+    channel: "chrome",
+    headless: true,
+    viewport: null,
+    chromiumSandbox: true,
+  });
+  assert.equal(browserLaunchOptions({ headless: false }).headless, false);
+  assert.equal(browserLaunchOptions({ channel: "chrome" }).channel, "chrome");
+});
+
 test("Chrome is handed the dashboard as an app window only when asked", () => {
   const url = "http://127.0.0.1:3340/dashboard";
   const saved = { ...process.env };
@@ -64,6 +76,22 @@ test("Chrome is handed the dashboard as an app window only when asked", () => {
     process.env.BRIDGE_START_AS_APP = "";
     const args = getChromeArgs(9222, "/tmp/p");
     assert.ok(args.includes(url) && !args.some((a) => a.startsWith("--app=")));
+    assert.ok(args.includes("--disable-blink-features=AutomationControlled"));
+    assert.ok(args.includes("--password-store=basic"));
+    assert.ok(args.includes("--use-mock-keychain"));
+    for (const flag of [
+      "--disable-extensions",
+      "--disable-component-update",
+      "--disable-background-networking",
+      "--no-sandbox",
+      "--disable-sync",
+      "--process-per-site",
+    ]) {
+      assert.ok(
+        !args.some((a) => a === flag || a.startsWith(`${flag}=`)),
+        `${flag} makes Chrome look automated`,
+      );
+    }
   } finally {
     process.env = saved;
   }

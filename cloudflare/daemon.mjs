@@ -5,6 +5,7 @@ import process from "node:process";
 import { randomBytes } from "node:crypto";
 import express from "express";
 import { chromium } from "patchright-core";
+import { browserLaunchOptions } from "./launch.mjs";
 import {
   BrowserState,
   setBrowserState,
@@ -36,8 +37,7 @@ process.env.BRIDGE_MANAGED_CONTEXT = "1";
 const config = JSON.parse(fs.readFileSync(process.env.BRIDGE_CONFIG, "utf8"));
 const home = path.dirname(process.env.BRIDGE_CONFIG);
 const endpoint = path.join(home, "bridge.sock");
-if (!config.profile || !config.executablePath)
-  throw Error("Missing private browser settings");
+if (!config.profile) throw Error("Missing private browser profile");
 const accounts = {};
 const historyFile = path.join(home, "conversations.json");
 const history = fs.existsSync(historyFile)
@@ -57,11 +57,10 @@ async function browser() {
   if (!startup)
     startup = (async () => {
       if (profileBusy()) throw Error("Login in progress");
-      const context = await chromium.launchPersistentContext(config.profile, {
-        executablePath: config.executablePath,
-        headless: true,
-        chromiumSandbox: true,
-      });
+      const context = await chromium.launchPersistentContext(
+        config.profile,
+        browserLaunchOptions(config),
+      );
       const b = context.browser();
       if (!b?.isConnected()) throw Error("Browser unavailable");
       context.on("close", () => process.exit(1));
