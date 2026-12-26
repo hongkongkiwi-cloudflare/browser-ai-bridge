@@ -9,9 +9,12 @@ export class BrowserBridge extends DurableObject {
 }
 
 export default {
-  fetch(request, env) {
-    return route(request, env, (clean) =>
-      env.BROWSER_BRIDGE.getByName("personal").fetch(clean),
+  fetch(request, env, ctx) {
+    return route(
+      request,
+      env,
+      (clean) => env.BROWSER_BRIDGE.getByName("personal").fetch(clean),
+      ctx.access,
     );
   },
 };

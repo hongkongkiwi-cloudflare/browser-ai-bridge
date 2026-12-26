@@ -9,23 +9,23 @@ Use a Workers Paid account with Containers enabled, Docker with Linux AMD64 buil
 ```sh
 wrangler whoami
 wrangler deploy
-wrangler secret put DESKTOP_TOKEN
+wrangler secret put ACCESS_AUD
 wrangler secret put API_TOKEN
 ```
 
-Enter two **different** random 64-character hex strings at the prompts. Store them in a password manager. The desktop secret grants full control of the signed-in browser. The API secret lets anyone send prompts using those same accounts, including requests that could trigger connected tools. Keep both private. Consider an additional Cloudflare Access policy for the whole hostname.
+Configure a hostname-based Cloudflare Access self-hosted application with a restrictive allow policy. Set `ACCESS_AUD` to its application audience tag. Use the hostname-based policy for WebSocket support. Give only `/api/ask` and `/api/ping` more specific bypass policies for programmatic callers. The Worker still requires an independent random 64-character hex `API_TOKEN` on both routes. Protect this token because prompts can trigger connected tools.
 
-1. Open the HTTPS Worker URL. Use HTTP Basic username `admin` and the desktop secret. The virtual desktop opens via noVNC. Allow time for the cold start.
+1. Open the HTTPS Worker URL and sign in through Cloudflare Access. The virtual desktop opens via noVNC. Allow time for the cold start.
 2. Sign in manually on the Gemini and Muse tabs. You can switch tabs with Ctrl+Tab. Provider restrictions or login challenges may prevent cloud-hosted sign-in. A successful ping only indicates browser readiness.
-3. Wait for sign-in to finish and the profile to settle. Save a checkpoint before the 20-minute inactivity timeout. Set `BRIDGE` to the Worker origin without a trailing slash. Curl prompts for the desktop secret.
+3. Wait for sign-in to finish and the profile to settle. Save a checkpoint before the 20-minute inactivity timeout. Run this in the signed-in dashboard browser console.
 
-```sh
-curl --fail-with-body -u admin -H 'X-Bridge-Admin: 1' -X POST "$BRIDGE/checkpoint"
+```js
+await fetch("/checkpoint", {method:"POST", headers:{"X-Bridge-Admin":"1"}}).then(r=>r.text())
 ```
 
 ## Call either assistant
 
-Supply `API_TOKEN` through your secret manager. Use `gemini` or `muse`. Only the provider and a text prompt (up to 32,000 characters) pass through.
+Set `BRIDGE` to the Worker origin without a trailing slash. Supply `API_TOKEN` through your secret manager. Use `gemini` or `muse`. Only the provider and a text prompt (up to 32,000 characters) pass through.
 
 ```sh
 curl --fail-with-body -H "Authorization: Bearer $API_TOKEN" "$BRIDGE/api/ping"
@@ -42,8 +42,8 @@ Send one request at a time. Muse uses a continuing conversation. If a request ti
 
 Before upgrading the image or resetting the profile, disable future restores, then allow the current container to stop. This does not log out active sessions or delete registry data.
 
-```sh
-curl --fail-with-body -u admin -H 'X-Bridge-Admin: 1' -X POST "$BRIDGE/forget"
+```js
+await fetch("/forget", {method:"POST", headers:{"X-Bridge-Admin":"1"}}).then(r=>r.text())
 ```
 
 Revoke old sessions with each provider and delete obsolete snapshots in Cloudflare, newest children first. Never publish the image with a browser profile baked in. Keep container ports private. The desktop and loopback services rely on the Worker for external authentication. Use dedicated accounts and avoid untrusted browsing. Upstream launches Chromium without its sandbox.

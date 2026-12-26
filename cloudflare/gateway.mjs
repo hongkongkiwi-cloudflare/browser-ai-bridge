@@ -7,24 +7,29 @@ function matches(actual, expected) {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-export async function route(request, env, forward) {
+export async function route(request, env, forward, access) {
   const url = new URL(request.url);
   const path = url.pathname;
   const api = path.startsWith("/api/");
-  const key = api ? env.API_TOKEN : env.DESKTOP_TOKEN;
-  if (url.protocol !== "https:" || !key || key.length < 32)
-    return new Response(null, { status: 403 });
+  if (url.protocol !== "https:") return new Response(null, { status: 403 });
   const origin = request.headers.get("origin");
   if (origin && origin !== url.origin)
     return new Response(null, { status: 403 });
-  const expected = api ? "Bearer " + key : "Basic " + btoa("admin:" + key);
-  if (!matches(request.headers.get("authorization"), expected))
-    return new Response(null, {
-      status: 401,
-      headers: {
-        "www-authenticate": api ? "Bearer" : 'Basic realm="Private browser"',
-      },
-    });
+  if (api) {
+    if (!env.API_TOKEN || env.API_TOKEN.length < 32)
+      return new Response(null, { status: 403 });
+    if (
+      !matches(request.headers.get("authorization"), "Bearer " + env.API_TOKEN)
+    )
+      return new Response(null, {
+        status: 401,
+        headers: { "www-authenticate": "Bearer" },
+      });
+  } else if (!env.ACCESS_AUD || access?.aud !== env.ACCESS_AUD) {
+    // Only the runtime can supply the authenticated Access context. Never
+    // accept a caller-provided header or cookie as proof of authentication.
+    return new Response("Cloudflare Access required", { status: 403 });
+  }
   const method = request.method;
   const headers = new Headers();
   let body;
