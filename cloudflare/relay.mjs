@@ -1,3 +1,4 @@
+/* global WebSocketPair */
 export class Relay {
   constructor(ctx) {
     this.ctx = ctx;

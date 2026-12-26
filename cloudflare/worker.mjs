@@ -11,6 +11,7 @@ export class BrowserBridge extends DurableObject {
     this.relay.reply(socket, message);
   }
   webSocketClose(socket) {
+    if (socket.readyState === 2) socket.close(1000, "Disconnected");
     this.relay.disconnect(socket);
   }
   webSocketError(socket) {
