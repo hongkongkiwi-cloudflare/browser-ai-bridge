@@ -1,0 +1,10 @@
+**
+!package.json
+!package-lock.json
+!src/
+!src/**
+!public/
+!public/**
+!cloudflare/
+!cloudflare/boot.sh
+!cloudflare/service.mjs

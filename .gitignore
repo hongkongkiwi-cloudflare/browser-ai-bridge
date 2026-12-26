@@ -32,3 +32,8 @@ snapshots/
 .api.pid
 .api-config.json
 .last-ai-response.md
+
+.wrangler/
+.dev.vars*
+.env.*
+!.env.example

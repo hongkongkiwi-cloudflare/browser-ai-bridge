@@ -1,0 +1,17 @@
+{
+  "name": "browser-ai-bridge",
+  "main": "cloudflare/worker.mjs",
+  "compatibility_date": "2026-06-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "containers": [
+    {
+      "class_name": "BrowserBridge",
+      "images": { "base": { "dockerfile": "./Dockerfile" } },
+      "scheduling_policy": "durable_object",
+    },
+  ],
+  "durable_objects": {
+    "bindings": [{ "name": "BROWSER_BRIDGE", "class_name": "BrowserBridge" }],
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["BrowserBridge"] }],
+}
