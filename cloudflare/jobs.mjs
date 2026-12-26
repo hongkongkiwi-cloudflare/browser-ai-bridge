@@ -43,7 +43,7 @@ export class Jobs {
     this.timer.unref();
   }
   file(j, ext = ".json") {
-    return path.join(this.dir, j.taskId + ext);
+    return path.join(this.dir, Buffer.from(j.taskId).toString("hex") + ext);
   }
   write(j) {
     save(this.file(j), { ...j, preview: undefined });

@@ -118,6 +118,13 @@ export function makeServer(call) {
     { sessionId },
     "close",
   );
+  register(
+    "list_tasks",
+    "List recent task IDs, states and expiry times without prompts or answers.",
+    {},
+    "list_tasks",
+    true,
+  );
   const task = { taskId: z.string().regex(/^[\w-]{1,80}$/) };
   register(
     "connections",

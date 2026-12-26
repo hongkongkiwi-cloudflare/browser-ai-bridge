@@ -31,9 +31,35 @@ test("real stdio MCP transport against simulated bridge", async (t) => {
     }),
   );
   const tools = await client.listTools();
-  assert.ok(tools.tools.length >= 19);
+  assert.equal(tools.tools.length, 21);
   for (const [name, args, op] of [
     ["providers", {}, "status"],
+    ["connections", {}, "diagnostics"],
+    [
+      "submit_task",
+      { key: "task", provider: "muse", prompt: "demo" },
+      "submit_task",
+    ],
+    ["list_tasks", {}, "list_tasks"],
+    ...[
+      "get_task_status",
+      "get_task_result",
+      "cancel_task",
+      "forget_task",
+      "get_artifact",
+    ].map((name) => [name, { taskId: "task" }, name]),
+    ...["retry_task", "approve_research"].map((name) => [
+      name,
+      { taskId: "task", confirm: true },
+      name,
+    ]),
+    ["conversation_history", {}, "history"],
+    ["resume_conversation", { sessionId: crypto.randomUUID() }, "resume"],
+    [
+      "forget_conversation",
+      { sessionId: crypto.randomUUID(), confirm: true },
+      "forget_conversation",
+    ],
     ["check_login", { providers: ["muse"] }, "auth"],
     [
       "ask",
