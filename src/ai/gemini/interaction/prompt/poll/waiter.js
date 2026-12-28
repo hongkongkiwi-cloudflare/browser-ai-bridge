@@ -1,4 +1,4 @@
-import { GEMINI_SNACKBAR } from "#ai/gemini/locators.js";
+import { GEMINI_RESPONSE, GEMINI_SNACKBAR } from "#ai/gemini/locators.js";
 import crypto from "node:crypto";
 
 //[[ 2026-11-30, MEASURED on the :3334 image bridge: a refused turn ("Something went wrong (1095)") and a stall both
@@ -99,7 +99,7 @@ export async function waitForGeminiCompletion(
     if (initialMessageCount > 0) {
       await page
         .waitForFunction(
-          ({ count, errTexts, snackSel }) => {
+          ({ count, errTexts, snackSel, responseSel }) => {
             // Bail early if "Something went wrong" snackbar appears — no point
             // waiting 45s for a response that will never come.
             const snackbar = document.querySelector(snackSel);
@@ -107,16 +107,13 @@ export async function waitForGeminiCompletion(
               const txt = (snackbar.textContent || "").toLowerCase();
               if (errTexts.some((t) => txt.includes(t))) return true;
             }
-            return (
-              document.querySelectorAll(
-                "model-response, response-container, message-content",
-              ).length > count
-            );
+            return document.querySelectorAll(responseSel).length > count;
           },
           {
             count: initialMessageCount,
             errTexts: ["something went wrong", "(13)"],
             snackSel: GEMINI_SNACKBAR,
+            responseSel: GEMINI_RESPONSE,
           },
           { timeout: 45000 },
         )

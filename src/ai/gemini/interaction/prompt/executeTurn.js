@@ -1,3 +1,4 @@
+import { GEMINI_RESPONSE } from "#ai/gemini/locators.js";
 import { log } from "#app/ui/log.js";
 import { colors } from "#app/ui/colors.js";
 import { createSpinner } from "#app/ui/spinner.js";
@@ -59,9 +60,7 @@ async function handlePostPoll(page, spinner, pollResult) {
 }
 
 export async function executePromptTurn(page, text, label, sessionId = null) {
-  const messageCount = await page.evaluate(
-    () => document.querySelectorAll("message-content, model-response").length,
-  );
+  const messageCount = await page.locator(GEMINI_RESPONSE).count();
 
   log(`\n🚀 Injecting ${colors.bold(label)}...`);
 

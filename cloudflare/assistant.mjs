@@ -4,7 +4,8 @@ import {
 } from "../src/ai/gemini/interaction/prompt/input.js";
 import { setTimeout as pause } from "node:timers/promises";
 const selector = {
-  gemini: "model-response",
+  gemini:
+    'model-response, section[data-test-id="model-response"] [data-model-response-turn-id]',
   muse: '[data-hatch-assistant-message-body="true"]',
 };
 export function conversation(provider, url) {

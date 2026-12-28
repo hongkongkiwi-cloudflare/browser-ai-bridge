@@ -1,4 +1,4 @@
-import { GEMINI_SNACKBAR } from "#ai/gemini/locators.js";
+import { GEMINI_LOCATORS, GEMINI_SNACKBAR } from "#ai/gemini/locators.js";
 import {
   clearAndType,
   clickOrFallbackToEnter,
@@ -204,9 +204,7 @@ export async function uploadFileToGemini(page, filePath, evidenceOut = null) {
 export async function injectGeminiText(page, text) {
   await clearAndType(
     page,
-    page
-      .locator('div.ql-editor[contenteditable="true"], rich-textarea > div')
-      .first(),
+    page.locator(GEMINI_LOCATORS.inputBox).first(),
     text,
     { useEvalClear: false, triggerEvents: true, chunkSize: 3000 },
   );
@@ -222,9 +220,7 @@ export async function clickGeminiSend(page) {
         'button[aria-label*="Send message"], .send-button-container button, button.send-button, [data-test-id="send-button"]',
       )
       .last(),
-    page
-      .locator('div.ql-editor[contenteditable="true"], rich-textarea > div')
-      .first(),
+    page.locator(GEMINI_LOCATORS.inputBox).first(),
     page
       .locator('button[aria-label*="Stop"], [data-testid="stop-button"]')
       .last(),
