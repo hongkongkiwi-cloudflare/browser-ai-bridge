@@ -12,10 +12,28 @@ export class Relay {
   socket() {
     return this.ctx.getWebSockets().find((s) => s.readyState === 1);
   }
+  // A hibernating Durable Object may still see a dead relay as OPEN.
+  // Only probe on an authenticated reconnect. Preserve live and busy peers.
+  async checkPeer(socket, timeoutMs = 5000) {
+    if (this.pending.size) return;
+    const response = await this.send(socket, { op: "relay_probe" }, timeoutMs);
+    if (
+      response.status !== 504 ||
+      this.pending.size ||
+      this.socket() !== socket
+    )
+      return;
+    socket.close(4000, "Relay no longer responding");
+  }
+
   async fetch(request) {
-    const socket = this.ctx.getWebSockets().find((s) => s.readyState === 1);
+    const socket = this.socket();
     if (request.headers.get("upgrade") === "websocket") {
-      if (socket) return new Response("Already paired", { status: 409 });
+      if (socket) {
+        await this.checkPeer(socket);
+        if (this.socket())
+          return new Response("Already paired", { status: 409 });
+      }
       const [client, server] = Object.values(new WebSocketPair());
       this.ctx.acceptWebSocket(server);
       if (this.inbox)
@@ -32,7 +50,7 @@ export class Relay {
     if (stored) return stored;
     return this.send(socket, data);
   }
-  async send(socket, data) {
+  async send(socket, data, timeoutMs = 450000) {
     if (!socket)
       return Response.json(
         { error: "Start the local bridge relay first." },
@@ -54,13 +72,14 @@ export class Relay {
             { error: "Timed out. Check the provider before retrying." },
             504,
           ),
-        450000,
+        timeoutMs,
       );
       this.pending.set(id, { socket, finish });
       try {
         socket.send(JSON.stringify({ id, ...data }));
       } catch {
-        this.disconnect(socket);
+        if (data.op === "relay_probe") finish({ error: "Probe failed" }, 504);
+        else this.disconnect(socket);
       }
     });
   }

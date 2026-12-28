@@ -135,3 +135,66 @@ test("providers match upstream, sessions and attachments are bounded", () => {
     "muse",
   );
 });
+
+test("authenticated reconnect keeps responsive and busy relays", async () => {
+  const socket = {
+    readyState: 1,
+    send(message) {
+      const { id, op } = JSON.parse(message);
+      assert.equal(op, "relay_probe");
+      relay.reply(
+        socket,
+        JSON.stringify({ id, status: 200, body: { alive: true } }),
+      );
+    },
+  };
+  const relay = new Relay({ getWebSockets: () => [socket] }, false);
+  const upgrade = new Request("https://internal/connect", {
+    headers: { upgrade: "websocket" },
+  });
+  assert.equal((await relay.fetch(upgrade)).status, 409);
+  assert.equal(relay.pending.size, 0);
+  relay.pending.set("active", { socket });
+  let sent = false;
+  socket.send = () => {
+    sent = true;
+  };
+  assert.equal((await relay.fetch(upgrade)).status, 409);
+  assert.equal(sent, false);
+});
+
+test("only the original idle relay can be retired after a missed probe", async () => {
+  const socket = {
+    readyState: 1,
+    send() {},
+    close() {
+      this.readyState = 2;
+    },
+  };
+  let current = socket;
+  const relay = new Relay({ getWebSockets: () => [current] }, false);
+  const check = relay.checkPeer(socket, 5);
+  current = { readyState: 1 };
+  await check;
+  assert.equal(socket.readyState, 1);
+  current = socket;
+  await relay.checkPeer(socket, 5);
+  assert.equal(relay.pending.size, 0);
+  assert.equal(relay.socket(), undefined);
+});
+
+test("a failed probe write releases the unusable socket", async () => {
+  const socket = {
+    readyState: 1,
+    send() {
+      throw Error("closed");
+    },
+    close() {
+      this.readyState = 2;
+    },
+  };
+  const relay = new Relay({ getWebSockets: () => [socket] }, false);
+  await relay.checkPeer(socket);
+  assert.equal(relay.socket(), undefined);
+  assert.equal(relay.pending.size, 0);
+});

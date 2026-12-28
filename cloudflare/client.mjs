@@ -44,6 +44,11 @@ export function connect({
     }
     if (typeof command?.id !== "string") return;
     const { id } = command;
+    if (command.op === "relay_probe") {
+      if (socket.readyState === WebSocket.OPEN)
+        socket.send(JSON.stringify({ id, status: 200, body: { alive: true } }));
+      return;
+    }
     let result;
     try {
       const input = parse(command);
