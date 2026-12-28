@@ -7,13 +7,18 @@
 export const GEMINI_SNACKBAR =
   "bard-simple-snack-bar, .mat-mdc-simple-snack-bar, bard-multi-action-snack-bar";
 
+// Gemini's Lexical UI labels turns with data attributes. Read only the
+// response body so thinking indicators and action buttons cannot be answers.
+export const GEMINI_RESPONSE =
+  'model-response, response-container, message-content, section[data-test-id="model-response"] [data-model-response-turn-id]';
 export const GEMINI_LOCATORS = {
   newChatBtn:
     '.side-nav-action-button, button:has-text("New chat"), a[href*="/app"]',
-  inputBox: 'rich-textarea .ql-editor[contenteditable="true"]',
+  inputBox:
+    '[data-test-id="prompt-input"][contenteditable="true"], div.ql-editor[contenteditable="true"], rich-textarea > div[contenteditable="true"]',
   sendBtn: '.send-button.submit, button[aria-label*="Send message"]',
   stopBtn: 'button[aria-label*="Stop"], .send-button.stop',
-  responseBlock: "model-response, message-content",
+  responseBlock: GEMINI_RESPONSE,
   doneSignal:
     'message-actions, .response-actions-container, button[aria-label*="Good response"]',
 

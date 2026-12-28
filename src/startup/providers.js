@@ -1,4 +1,5 @@
 import { GENERIC_SPECS } from "#ai/generic/specs.js";
+import { GEMINI_LOCATORS } from "#ai/gemini/locators.js";
 import { geminiAppUrl } from "#ai/gemini/url.js";
 import { CHATGPT_LOCATORS } from "#ai/chatgpt/locators.js";
 import { GROK_LOCATORS } from "#ai/grok/locators.js";
@@ -34,7 +35,7 @@ export const ALL_PROVIDERS = [
     id: "gemini",
     name: "Google Gemini",
     url: geminiAppUrl(),
-    readySelector: 'rich-textarea, div.ql-editor[contenteditable="true"]',
+    readySelector: GEMINI_LOCATORS.inputBox,
   },
   {
     id: "deepseek",

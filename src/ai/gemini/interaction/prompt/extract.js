@@ -1,4 +1,4 @@
-import { GEMINI_SNACKBAR } from "#ai/gemini/locators.js";
+import { GEMINI_RESPONSE, GEMINI_SNACKBAR } from "#ai/gemini/locators.js";
 import { cleanAiResponse } from "#ai/shared/markdownCleaner.js";
 
 export async function extractGeminiResponse(page) {
@@ -17,9 +17,7 @@ export async function extractGeminiResponse(page) {
     }
   }
 
-  const lastResponse = page
-    .locator("model-response, message-content, response-container")
-    .last();
+  const lastResponse = page.locator(GEMINI_RESPONSE).last();
 
   const stopped = page
     .locator(".stopped-draft-message, .error-container, .blocked-response-text")
