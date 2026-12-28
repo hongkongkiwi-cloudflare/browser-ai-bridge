@@ -134,6 +134,7 @@ export const AUDIT_PROVIDERS = [
   generic("zai"),
   generic("mistral"),
   generic("perplexity"),
+  generic("meta_ai"),
   generic("muse"),
   generic("duck"),
   generic("longcat"),

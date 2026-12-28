@@ -7,6 +7,7 @@ import { detectCaptcha } from "#ai/shared/captcha.js";
 //   bridge mark, and closes when it has answered. No prompt is sent, so this is cheap
 //   enough to run every hour, where a real turn (bridge:health) costs minutes. ]]
 
+import { metaRegionBlocked } from "#ai/shared/metaRegion.js";
 const SETTLE_MS = 5000;
 
 export async function stateOf(context, provider) {
@@ -18,6 +19,12 @@ export async function stateOf(context, provider) {
     });
     await page.waitForTimeout(SETTLE_MS);
     const url = page.url();
+    if (provider.id === "meta_ai" && (await metaRegionBlocked(page)))
+      return {
+        state: "unavailable",
+        url,
+        detail: "Meta AI is unavailable in this country.",
+      };
     //[[ A MODAL HIDES THE SIGN-IN CONTROL FROM THE CHECK BELOW. 2026-12-05, laptop bridge: Mistral
     //   greeted a guest with a "Vibe Terms of Service" Radix dialog. A modal marks everything outside
     //   it aria-hidden, so getByRole could not see the page's "Sign in" link, the composer behind the

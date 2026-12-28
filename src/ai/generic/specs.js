@@ -13,7 +13,7 @@
  * graduates to its own directory, which is what chatgpt/gemini/copilot already
  * did. This is where a provider STARTS, not a cage.
  *
- * EVERY SELECTOR BELOW WAS READ OFF THE LIVE PAGE while signed in, on
+ * The original selectors were read off the live page while signed in on
  * 2026-08-18, not guessed. The survey that produced them is the same thing
  * `npm run audit` does when one breaks.
  */
@@ -473,6 +473,30 @@ export const GENERIC_SPECS = {
     dismiss: [],
   },
 
+  // Meta AI chat and Muse have separate origins and conversation histories.
+  // Experimental until a complete turn can be verified in a supported region.
+  meta_ai: {
+    id: "meta_ai",
+    name: "Meta AI",
+    url: "https://www.meta.ai/",
+    urlMatch: (u) => /^https:\/\/(?:www\.)?meta\.ai\//i.test(u),
+    maxPromptChars: 8000,
+    locators: {
+      newChatBtn:
+        "a[aria-label='New chat'], button[aria-label='New chat'], [role='button'][aria-label='New chat']",
+      inputBox:
+        "main [contenteditable='true'][role='textbox'], main [data-lexical-editor='true'], main textarea",
+      sendBtn:
+        "button[aria-label='Send'], [role='button'][aria-label='Send message'], [role='button'][aria-label='Send']",
+      stopBtn: "[aria-label='Stop generating'], [aria-label='Stop']",
+      responseBlock:
+        "[data-message-author-role='assistant'], [data-testid='assistant-message'], [data-testid='ai-message'], [aria-label='Meta AI response']",
+      doneSignal: null,
+    },
+    attachBtn: "input[type='file']",
+    rateLimit: null,
+    dismiss: [],
+  },
   //[[ META MUSE (muse.ai), READ OFF THE SIGNED-IN PAGE ON 2026-12-05.
   //   Muse is a Meta Account product (US 2026-09, Australia 2026-11-17, UK
   //   2026-11-24): an address on our own domain, no password. Signing in is a mailed code,

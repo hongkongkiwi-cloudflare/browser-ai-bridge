@@ -31,8 +31,13 @@ test("real stdio MCP transport against simulated bridge", async (t) => {
     }),
   );
   const tools = await client.listTools();
-  assert.equal(tools.tools.length, 21);
+  assert.equal(tools.tools.length, 24);
   for (const [name, args, op] of [
+    ...["gemini", "meta_ai", "muse"].map((p) => [
+      "ask_" + p,
+      { prompt: "test" },
+      "ask",
+    ]),
     ["providers", {}, "status"],
     ["connections", {}, "diagnostics"],
     [
@@ -89,6 +94,10 @@ test("real stdio MCP transport against simulated bridge", async (t) => {
     assert.ok(!result.isError, result.content[0].text);
     const data = JSON.parse(result.content[0].text);
     assert.equal(data.op, op);
+    if (name.startsWith("ask_") && op === "ask") {
+      assert.equal(data.provider, name.slice(4));
+      assert.deepEqual(data.fallback, []);
+    }
     if (args.attachment) assert.deepEqual(data.images, [args.attachment]);
   }
 });

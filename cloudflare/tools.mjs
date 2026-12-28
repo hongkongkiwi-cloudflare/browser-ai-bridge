@@ -2,8 +2,9 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { limits, providers, modes, types, maxBytes } from "./protocol.mjs";
 import { capabilities, taskKinds, outcome } from "./commands.mjs";
-export function makeServer(call) {
-  const provider = z.enum(providers),
+export function makeServer(call, { openbot = false } = {}) {
+  const selected = openbot ? ["gemini", "meta_ai", "muse"] : providers;
+  const provider = z.enum(selected),
     mode = z.enum(modes).optional(),
     sessionId = z.string().uuid();
   const turn = {
@@ -19,9 +20,22 @@ export function makeServer(call) {
       })
       .optional(),
   };
-  const choices = z.array(provider).min(1).max(providers.length);
+  const choices = z.array(provider).min(1).max(selected.length);
   const server = new McpServer({ name: "browser-ai-bridge", version: "1.0.0" });
-  function register(name, description, schema, op, readOnly = false) {
+  function register(
+    name,
+    description,
+    schema,
+    op,
+    readOnly = false,
+    fixedProvider,
+  ) {
+    if (
+      openbot &&
+      !fixedProvider &&
+      !["check_login", "ask_parallel"].includes(name)
+    )
+      return;
     server.registerTool(
       name,
       {
@@ -49,6 +63,7 @@ export function makeServer(call) {
           const r = await call({
             op,
             ...data,
+            ...(fixedProvider && { provider: fixedProvider, fallback: [] }),
             ...(attachment && { images: [attachment] }),
           });
           if (op === "status")
@@ -87,10 +102,28 @@ export function makeServer(call) {
     { provider, ...turn, fallback: z.array(provider).optional() },
     "ask",
   );
+  for (const [key, label] of Object.entries({
+    gemini: "Google Gemini",
+    meta_ai: "Meta AI chat (experimental, region dependent)",
+    muse: "Meta Muse (one shared thread, may take actions)",
+  })) {
+    register(
+      "ask_" + key,
+      "Send text only to " +
+        label +
+        ". No fallback. Never forward an inbound OpenBot request.",
+      { prompt: z.string().trim().min(1).max(limits[key]) },
+      "ask",
+      false,
+      key,
+    );
+  }
   register(
     "ask_parallel",
-    "Send the same prompt and optional attachment to each named assistant in parallel. Muse shares a continuing thread.",
-    { providers: choices, ...turn },
+    "Send the same prompt and optional attachment to each named assistant in parallel. Never forward an inbound OpenBot request. Muse shares a continuing thread.",
+    openbot
+      ? { providers: choices, prompt: turn.prompt }
+      : { providers: choices, ...turn },
     "parallel",
   );
   register(

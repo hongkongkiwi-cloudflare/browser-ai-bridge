@@ -1,3 +1,4 @@
+import { metaRegionBlocked } from "#ai/shared/metaRegion.js";
 import { log } from "#app/ui/log.js";
 import { captchaGate } from "../../session/CaptchaHandoff.js";
 import { colors } from "#app/ui/colors.js";
@@ -45,7 +46,15 @@ export function makeInteraction(spec) {
     }
   }
 
+  async function requireAvailable(page) {
+    if (spec.id !== "meta_ai") return;
+    if (!spec.urlMatch(page.url()))
+      throw new Error("Meta AI redirected. Check sign-in before sending.");
+    if (await metaRegionBlocked(page))
+      throw new Error("Meta AI is unavailable in this country.");
+  }
   async function startNewChat(page) {
+    await requireAvailable(page);
     log(`\n🔄 Starting a new ${spec.name} chat context...`);
     await dismissModals(page);
 
@@ -66,6 +75,7 @@ export function makeInteraction(spec) {
       .then(() => true)
       .catch(() => false);
     if (!appeared) {
+      await requireAvailable(page);
       //[[ NO COMPOSER IS OFTEN A QUOTA PAGE, NOT A SIGN-OUT. 2026-12-05, laptop bridge:
       //   kimi.ai sent a signed-in account straight to
       //   /membership/pricing?from=reason_quota_exceeded_chat. This only warned "is it
@@ -82,6 +92,7 @@ export function makeInteraction(spec) {
 
   async function injectText(page, text) {
     await dismissModals(page);
+    await requireAvailable(page);
     await clearAndType(page, input(page), text, {
       chunkSize: 4000,
       triggerEvents: true,

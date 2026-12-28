@@ -2,10 +2,10 @@ import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/
 import { makeServer } from "./tools.mjs";
 import { providers, maxBytes } from "./protocol.mjs";
 
-export async function mcp(request, call) {
+export async function mcp(request, call, createServer = makeServer) {
   if (request.method !== "POST")
     return new Response(null, { status: 405, headers: { allow: "POST" } });
-  const server = makeServer(call);
+  const server = createServer(call);
   const transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
     enableJsonResponse: true,

@@ -1,7 +1,13 @@
 import WebSocket from "ws";
-import { command as parse } from "./commands.mjs";
+import { command as parseBrowser } from "./commands.mjs";
 import { maxBytes } from "./protocol.mjs";
-export function connect({ bridge, token, execute, onClose }) {
+export function connect({
+  bridge,
+  token,
+  execute,
+  onClose,
+  parse = parseBrowser,
+}) {
   const url = new URL("/api/ping", bridge);
   if (
     url.protocol !== "https:" ||

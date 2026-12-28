@@ -34,7 +34,42 @@ export async function route(request, env, forward, access) {
   } else if (!env.ACCESS_AUD || access?.aud !== env.ACCESS_AUD)
     return new Response(null, { status: 403 });
 
-  if (path === "/" && request.method === "GET") return dashboard();
+  if (env.OPENBOT_ADMIN && ["/openbot", "/openbot/authorize"].includes(path)) {
+    if (
+      !["GET", "POST"].includes(request.method) ||
+      (request.method === "POST" && origin !== url.origin)
+    )
+      return new Response(null, { status: 403 });
+    // Keep dashboard session cookies and Access assertions out of the connector.
+    const headers = new Headers();
+    const cookie = request.headers
+      .get("cookie")
+      ?.split(/; */)
+      .filter((c) => c.startsWith("__Host-oauth-"))
+      .join("; ");
+    if (cookie) headers.set("cookie", cookie);
+    if (origin) headers.set("origin", origin);
+    if (request.method === "POST") {
+      if (
+        request.headers.get("content-type")?.split(";")[0] !==
+          "application/x-www-form-urlencoded" ||
+        Number(request.headers.get("content-length")) > 16384
+      )
+        return new Response(null, { status: 400 });
+      headers.set("content-type", "application/x-www-form-urlencoded");
+    }
+    return env.OPENBOT_ADMIN.fetch(
+      new Request(request.url, {
+        method: request.method,
+        headers,
+        body: request.body,
+        duplex: "half",
+        redirect: "manual",
+      }),
+    );
+  }
+  if (path === "/" && request.method === "GET")
+    return dashboard(!!env.OPENBOT_ADMIN);
   const noCache = (response) => {
     if (response.status === 101) return response;
     const result = new Response(response.body, response);

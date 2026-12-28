@@ -36,11 +36,12 @@ The sign-ins live in the bridge's own Chrome profile, so you do this once.
 | Z.ai (GLM)        | `zai`        | 100,000              |
 | Mistral Le Chat   | `mistral`    | 100,000              |
 | Perplexity        | `perplexity` | 100,000              |
+| Meta AI chat (experimental) | `meta_ai` | 8,000 |
 | Meta Muse         | `muse`       | 100,000              |
 | Duck.ai           | `duck`       | 15,000               |
 | LongCat           | `longcat`    | 30,000               |
 
-The last eight share one spec-driven implementation (`src/ai/generic/specs.js`).
+The last nine share one spec-driven implementation (`src/ai/generic/specs.js`).
 Muse's selectors were read off its signed-in page on 2026-12-05. It has no
 "new chat" (it is one continuing conversation), so every prompt must carry its
 own context; see its entry in `specs.js`. Duck.ai and LongCat need no account

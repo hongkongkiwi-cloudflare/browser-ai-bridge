@@ -3,9 +3,9 @@ import { providers } from "./protocol.mjs";
 /* global WebSocketPair */
 export class Relay {
   pending = new Map();
-  constructor(ctx) {
+  constructor(ctx, offlineQueue = true) {
     this.ctx = ctx;
-    if (ctx.storage)
+    if (ctx.storage && offlineQueue)
       this.inbox = new Inbox(ctx, (data) => this.send(this.socket(), data));
   }
 
