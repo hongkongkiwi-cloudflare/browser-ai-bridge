@@ -1,6 +1,7 @@
 // Only these operations may cross the relay. Never forward arbitrary local paths.
 export const limits = {
   gemini: 150000,
+  meta_ai: 8000,
   muse: 100000,
   chatgpt: 150000,
   deepseek: 150000,

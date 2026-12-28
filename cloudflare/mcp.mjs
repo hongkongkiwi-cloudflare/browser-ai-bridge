@@ -59,4 +59,6 @@ async function call(command) {
   });
   return { status: r.status, body: await r.json() };
 }
-await makeServer(call).connect(new StdioServerTransport());
+await makeServer(call, { openbot: process.env.BRIDGE_OPENBOT === "1" }).connect(
+  new StdioServerTransport(),
+);

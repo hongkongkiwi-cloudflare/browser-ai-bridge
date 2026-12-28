@@ -20,6 +20,7 @@ import parallel from "../src/routes/ask-all.js";
 import sessions from "../src/routes/sessions.js";
 import auth from "../src/routes/auth.js";
 import health from "../src/routes/health.js";
+import { startOpenbot } from "./openbot-local.mjs";
 import { connect, requestLocal } from "./client.mjs";
 import { localRequest, maxBytes, providers } from "./protocol.mjs";
 import { Jobs, save } from "./jobs.mjs";
@@ -362,6 +363,7 @@ function start() {
   });
 }
 start();
+if (config.openbot) startOpenbot(config.openbot, home);
 async function stop() {
   socket?.terminate();
   if (startup) await (await startup.catch(() => null))?.close().catch(() => {});

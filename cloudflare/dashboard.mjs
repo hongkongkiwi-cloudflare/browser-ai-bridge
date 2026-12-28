@@ -1,4 +1,4 @@
-export function dashboard() {
+export function dashboard(openbot = false) {
   return new Response(
     String.raw`<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -14,6 +14,7 @@ button:disabled{opacity:.55}code{overflow-wrap:anywhere}span{flex:1}strong{color
 <section><b id="browser">Browser status pending</b><small id="counts"></small></section>
 <h2>Assistants</h2><p>Check a connection to open the local browser and verify sign-in. Sign in on the relay computer if prompted.</p>
 <ul id="accounts"></ul>
+${openbot ? '<h2>OpenBot</h2><p><a href="/openbot">Review incoming requests</a></p>' : ""}
 <h2>Connect a client</h2><p>Use <code>browser_ai_bridge</code> in T3 Code or connect a Streamable HTTP MCP client to <code id="url"></code> with your API bearer token. Keep tokens in the client’s secret store.</p>
 <small id="time"></small></main><script>
 const el=id=>document.getElementById(id);

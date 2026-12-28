@@ -47,6 +47,11 @@ jobs:
         env:
           NODE_ENV: test
 
+      - name: Test bridge transports and OAuth
+        run: node --test cloudflare/*test.mjs
+        env:
+          NODE_ENV: test
+
       - name: Check src/ module reachability (T-116)
         run: npm run check:reachable
 
