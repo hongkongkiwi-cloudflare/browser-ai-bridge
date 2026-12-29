@@ -3,11 +3,8 @@
 import process from "node:process";
 
 export function getChromeArgs(port, userDataDir) {
-  // Keep the raw CDP launcher close to Patchright's own defaults. Patchright
-  // adds AutomationControlled and drops extension/component flags; this path
-  // launches Chrome itself, so add that stealth flag and keep the keychain
-  // flags that encrypt an existing bridge profile's cookies. Let Chrome use
-  // its normal extensions, network, sandbox and component-update defaults.
+  // Preserve the keychain settings used by existing bridge profiles and let
+  // Chrome use its normal Blink, extension, network and sandbox defaults.
   const args = [
     `--remote-debugging-port=${port}`,
     `--remote-debugging-address=127.0.0.1`,
@@ -17,7 +14,6 @@ export function getChromeArgs(port, userDataDir) {
     `--no-default-browser-check`,
     `--password-store=basic`,
     `--use-mock-keychain`,
-    `--disable-blink-features=AutomationControlled`,
   ];
 
   const headlessMode = process.env.HEADLESS;
