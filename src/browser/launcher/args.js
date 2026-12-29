@@ -5,11 +5,12 @@ import process from "node:process";
 export function getChromeArgs(port, userDataDir) {
   // Preserve the keychain settings used by existing bridge profiles and let
   // Chrome use its normal Blink, extension, network and sandbox defaults.
+  // No --remote-allow-origins: the bridge connects from Node without an Origin
+  // header, and Chrome then rejects DevTools connections from web pages.
   const args = [
     `--remote-debugging-port=${port}`,
     `--remote-debugging-address=127.0.0.1`,
     `--user-data-dir=${userDataDir}`,
-    `--remote-allow-origins=*`,
     `--no-first-run`,
     `--no-default-browser-check`,
     `--password-store=basic`,

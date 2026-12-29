@@ -61,8 +61,14 @@ test("the managed relay excludes the unsupported Patchright switch", async () =>
     headless: true,
     viewport: null,
     chromiumSandbox: true,
-    ignoreDefaultArgs: ["--disable-blink-features=AutomationControlled"],
+    ignoreDefaultArgs: [
+      "--disable-blink-features=AutomationControlled",
+      "--enable-unsafe-swiftshader",
+    ],
   });
+  assert.deepEqual(browserLaunchOptions({ channel: "chromium" }).ignoreDefaultArgs, [
+    "--disable-blink-features=AutomationControlled",
+  ]);
   assert.equal(browserLaunchOptions({ headless: false }).headless, false);
   assert.equal(browserLaunchOptions({ channel: "chrome" }).channel, "chrome");
 });
@@ -79,6 +85,10 @@ test("Chrome is handed the dashboard as an app window only when asked", () => {
     assert.ok(args.includes(url) && !args.some((a) => a.startsWith("--app=")));
     assert.ok(args.includes("--password-store=basic"));
     assert.ok(args.includes("--use-mock-keychain"));
+    assert.ok(
+      !args.some((a) => a.startsWith("--remote-allow-origins")),
+      "web pages must not be able to open the DevTools socket",
+    );
     for (const flag of [
       "--disable-blink-features",
       "--disable-extensions",
