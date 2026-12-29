@@ -66,9 +66,10 @@ test("the managed relay excludes the unsupported Patchright switch", async () =>
       "--enable-unsafe-swiftshader",
     ],
   });
-  assert.deepEqual(browserLaunchOptions({ channel: "chromium" }).ignoreDefaultArgs, [
-    "--disable-blink-features=AutomationControlled",
-  ]);
+  assert.deepEqual(
+    browserLaunchOptions({ channel: "chromium" }).ignoreDefaultArgs,
+    ["--disable-blink-features=AutomationControlled"],
+  );
   assert.equal(browserLaunchOptions({ headless: false }).headless, false);
   assert.equal(browserLaunchOptions({ channel: "chrome" }).channel, "chrome");
 });
