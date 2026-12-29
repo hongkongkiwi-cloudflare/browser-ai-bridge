@@ -6,5 +6,7 @@ export function browserLaunchOptions(config = {}) {
     headless: config.headless ?? true,
     viewport: null,
     chromiumSandbox: true,
+    // Chrome warns about this Patchright default in visible windows.
+    ignoreDefaultArgs: ["--disable-blink-features=AutomationControlled"],
   };
 }
